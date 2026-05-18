@@ -4,10 +4,12 @@ import { Header } from '@/components/header'
 import { PrizeCard } from '@/components/prize-card'
 import { DrawStage } from '@/components/draw-stage'
 import { WinnersList } from '@/components/winners-list'
+import { ManageParticipants } from '@/components/manage-participants'
 import { useLuckyDraw } from '@/hooks/use-lucky-draw'
 
 export default function HomePage() {
   const {
+    participants,
     prizes,
     winners,
     currentWinner,
@@ -17,7 +19,16 @@ export default function HomePage() {
     getAvailable,
     startDraw,
     resetDraw,
+    addParticipant,
+    removeParticipant,
+    importParticipants,
+    resetParticipants,
   } = useLuckyDraw()
+
+  const winnerParticipants = winners.map((w) => ({
+    id: w.participantId,
+    name: w.participantName,
+  }))
 
   return (
     <>
@@ -29,8 +40,19 @@ export default function HomePage() {
             🎉 Let the Games Begin!
           </h2>
           <p className="mt-2 text-muted-foreground">
-            Select a prize tier and draw a lucky winner
+            {participants.length} participants — draw a lucky winner!
           </p>
+        </div>
+
+        <div className="mb-6">
+          <ManageParticipants
+            participants={participants}
+            winners={winnerParticipants}
+            onAdd={addParticipant}
+            onRemove={removeParticipant}
+            onImport={importParticipants}
+            onReset={resetParticipants}
+          />
         </div>
 
         <div className="mb-10">

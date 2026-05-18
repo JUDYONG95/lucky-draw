@@ -1,11 +1,22 @@
 'use client'
 
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import { Participant, Prize, Winner } from '@/types'
 import { defaultPrizes, sampleParticipants } from '@/data/defaults'
 
+const PARTICIPANTS_KEY = 'lucky-draw-participants'
+
+function loadParticipants(): Participant[] {
+  if (typeof window === 'undefined') return sampleParticipants
+  try {
+    const stored = localStorage.getItem(PARTICIPANTS_KEY)
+    if (stored) return JSON.parse(stored)
+  } catch {}
+  return sampleParticipants
+}
+
 export function useLuckyDraw() {
-  const [participants, setParticipants] = useState<Participant[]>(sampleParticipants)
+  const [participants, setParticipants] = useState<Participant[]>(loadParticipants)
   const [prizes, setPrizes] = useState<Prize[]>(defaultPrizes)
   const [winners, setWinners] = useState<Winner[]>([])
   const [currentWinner, setCurrentWinner] = useState<Winner | null>(null)
@@ -13,6 +24,10 @@ export function useLuckyDraw() {
   const [showReveal, setShowReveal] = useState(false)
   const cycleTimer = useRef<ReturnType<typeof setInterval> | null>(null)
   const [cyclingName, setCyclingName] = useState('')
+
+  useEffect(() => {
+    localStorage.setItem(PARTICIPANTS_KEY, JSON.stringify(participants))
+  }, [participants])
 
   const getAvailable = useCallback(
     (prizeId: string) => {
@@ -31,14 +46,11 @@ export function useLuckyDraw() {
   const startDraw = useCallback(
     (prizeId: string) => {
       if (drawing) return
-
       const prize = prizes.find((p) => p.id === prizeId)
       if (!prize || remainingParticipants.length === 0) return
 
-      const avail = prizes.find((p) => p.id === prizeId)
-      if (!avail) return
       const drawn = winners.filter((w) => w.prizeId === prizeId).length
-      if (drawn >= avail.count) return
+      if (drawn >= prize.count) return
 
       setDrawing(true)
       setShowReveal(false)
@@ -50,13 +62,14 @@ export function useLuckyDraw() {
         idx = (idx + 1) % pool.length
         setCyclingName(pool[idx].name)
       }, 60)
-      setTimeout(() => {
-        cycleTimer.current && setCyclingName('')
 
+      setTimeout(() => {
         if (cycleTimer.current) {
           clearInterval(cycleTimer.current)
           cycleTimer.current = null
         }
+        setCyclingName('')
+
         const winnerIdx = Math.floor(Math.random() * pool.length)
         const selection = pool[winnerIdx]
 
@@ -89,6 +102,38 @@ export function useLuckyDraw() {
     }
   }, [])
 
+  const addParticipant = useCallback((name: string) => {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    setParticipants((prev) => {
+      if (prev.some((p) => p.name === trimmed)) return prev
+      const id = `p${Date.now()}`
+      return [...prev, { id, name: trimmed }]
+    })
+  }, [])
+
+  const removeParticipant = useCallback((id: string) => {
+    setParticipants((prev) => prev.filter((p) => p.id !== id))
+  }, [])
+
+  const importParticipants = useCallback((names: string[]) => {
+    const unique = names
+      .map((n) => n.trim())
+      .filter((n) => n.length > 0)
+      .filter((n, i, arr) => arr.indexOf(n) === i)
+    setParticipants((prev) => {
+      const existing = new Set(prev.map((p) => p.name))
+      const newOnes = unique
+        .filter((n) => !existing.has(n))
+        .map((n) => ({ id: `p${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, name: n }))
+      return [...prev, ...newOnes]
+    })
+  }, [])
+
+  const resetParticipants = useCallback(() => {
+    setParticipants(sampleParticipants)
+  }, [])
+
   return {
     participants,
     prizes,
@@ -100,6 +145,9 @@ export function useLuckyDraw() {
     getAvailable,
     startDraw,
     resetDraw,
-    setParticipants,
+    addParticipant,
+    removeParticipant,
+    importParticipants,
+    resetParticipants,
   }
 }
